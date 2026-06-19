@@ -1,0 +1,22 @@
+# Dữ liệu có thể tạo lại
+data/processed/
+data_versions/
+monitoring/
+
+# Môi trường và cache Python
+.venv/
+__pycache__/
+*.pyc
+
+# Model và kết quả có thể tạo lại
+models/*.csv
+models/*.pkl
+models/time_series/
+models/champion/
+results/
+
+# Tool local
+tools/checkDataset.py
+
+# MLflow
+mlruns/

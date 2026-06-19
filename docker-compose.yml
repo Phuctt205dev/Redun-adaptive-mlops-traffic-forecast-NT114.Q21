@@ -1,0 +1,96 @@
+services:
+  traffic-api:
+    build: .
+    container_name: traffic-mlops-container
+
+    ports:
+      - "8000:8000"
+
+    environment:
+      MLFLOW_ALLOW_FILE_STORE: "true"
+      PYTHONUNBUFFERED: "1"
+
+    volumes:
+      - ./models:/app/models
+      - ./results:/app/results
+      - ./monitoring:/app/monitoring
+      - ./mlruns:/app/mlruns
+      - ./data_versions:/app/data_versions
+      - ./data:/app/data
+
+    restart: unless-stopped
+
+
+  traffic-drift-worker:
+    build: .
+    container_name: traffic-drift-worker-container
+
+    command: python -u retrain_job.py
+
+    environment:
+      PYTHONUNBUFFERED: "1"
+      MLFLOW_ALLOW_FILE_STORE: "true"
+
+      DATA_PATH: "data/TrafficVolumeData.csv"
+      MODEL_PATH: "models/best_model.pkl"
+      MODEL_INFO_PATH: "models/best_model_info.json"
+      CANDIDATE_MODEL_PATH: "models/candidate_model.pkl"
+      CANDIDATE_INFO_PATH: "models/candidate_model_info.json"
+      STATE_PATH: "monitoring/drift_state.json"
+      DRIFT_HISTORY_PATH: "monitoring/drift_history.csv"
+      PROMOTION_HISTORY_PATH: "monitoring/promotion_history.csv"
+
+      # Ngưỡng cứng.
+      # Nếu MAE > 700 thì drift.
+      MAE_THRESHOLD: "700"
+
+      # Baseline là median MAE của 6 cửa sổ production gần nhất
+      # thuộc đúng model champion hiện tại.
+      BASELINE_HISTORY_WINDOWS: "6"
+      MIN_BASELINE_WINDOWS: "3"
+
+      # Cho phép MAE tăng tối đa 20% so với baseline production.
+      DEGRADATION_RATIO: "1.0"
+
+      # Candidate phải giảm MAE ít nhất 5% trên promotion window
+      # mới được thay thế champion.
+      MIN_PROMOTION_IMPROVEMENT: "0.05"
+
+      # Train ban đầu bằng 12 tháng:
+      # 2012-11-01 → 2013-11-01
+      # Code hiểu train_end theo dạng exclusive:
+      # date_time >= 2012-11-01 và date_time < 2013-11-01.
+      INITIAL_TRAIN_START: "2012-11-01"
+      INITIAL_TRAIN_END: "2013-11-01"
+
+      # Sau khi train xong 12 tháng đầu, bắt đầu check drift từ tháng 11/2013.
+      DRIFT_START_DATE: "2013-11-01"
+
+      # Dataset hiện tại kết thúc khoảng 2014-08-08.
+      # Để 2014-09-01 để worker check hết tháng 8/2014.
+      DRIFT_END_LIMIT: "2014-09-01"
+
+      # Mỗi lần check 1 tháng lịch.
+      CHECK_WINDOW_MONTHS: "1"
+
+      # Rolling train window 12 tháng.
+      # Ví dụ:
+      # 2012-11-01 → 2013-11-01
+      # 2012-12-01 → 2013-12-01
+      # 2013-01-01 → 2014-01-01
+      TRAIN_WINDOW_MONTHS: "12"
+
+      # Demo: 30 giây chạy một lần.
+      CHECK_INTERVAL_SECONDS: "30"
+
+      RUN_ONCE: "false"
+
+    volumes:
+      - ./models:/app/models
+      - ./results:/app/results
+      - ./monitoring:/app/monitoring
+      - ./mlruns:/app/mlruns
+      - ./data_versions:/app/data_versions
+      - ./data:/app/data
+
+    restart: unless-stopped
